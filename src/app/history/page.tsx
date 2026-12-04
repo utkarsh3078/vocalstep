@@ -334,7 +334,7 @@ function LibraryCard() {
           Speech library
         </h2>
         <p className="mt-1 text-sm text-muted">
-          {librarySpeeches.length} ready-made speeches on study, space, AI and more. Free to practise, as often as
+          {librarySpeeches.length} ready-made speeches on study, health, science, AI and more. Free to practise, as often as
           you like.
         </p>
       </div>

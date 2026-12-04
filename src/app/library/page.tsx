@@ -22,6 +22,14 @@ const smallPrimary =
 const smallSecondary =
   "inline-flex items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors hover:border-faint";
 
+const chip =
+  "inline-flex rounded-full border border-line bg-surface px-3 py-1.5 text-sm transition-colors hover:border-faint";
+
+/** Categories in page order, leaving out any with no speeches yet. */
+const categoriesInUse = (Object.keys(libraryCategories) as LibraryCategory[]).filter((category) =>
+  librarySpeeches.some((speech) => speech.category === category),
+);
+
 export default function LibraryPage() {
   return (
     <div data-layout="wide" className={`${container} pt-4 sm:pt-8`}>
@@ -39,9 +47,20 @@ export default function LibraryPage() {
           Speech library. <span className="text-faint">Ready when you are.</span>
         </h1>
         <p className="mt-3 max-w-2xl text-muted">
-          {librarySpeeches.length} ready-made speeches on study, space, AI and more. They&apos;re free to practise
+          {librarySpeeches.length} ready-made speeches on study, health, science, AI and more. They&apos;re free to practise
           as often as you like, and they don&apos;t use your free speeches.
         </p>
+        <nav aria-label="Jump to a topic" className="mt-6">
+          <ul className="flex flex-wrap gap-2">
+            {categoriesInUse.map((category) => (
+              <li key={category}>
+                <a href={`#library-${category}`} className={chip}>
+                  {libraryCategories[category]}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </header>
 
       {/* Reads the session, so it streams in. */}
@@ -66,15 +85,21 @@ async function Library() {
   );
 
   const speeches = getAllLibrarySpeeches();
-  const groups = (Object.keys(libraryCategories) as LibraryCategory[])
-    .map((category) => ({ category, speeches: speeches.filter((speech) => speech.category === category) }))
-    .filter((group) => group.speeches.length > 0);
+  const groups = categoriesInUse.map((category) => ({
+    category,
+    speeches: speeches.filter((speech) => speech.category === category),
+  }));
 
   return (
     <div className="mt-8 space-y-8">
       {groups.map(({ category, speeches: inGroup }) => (
-        <section key={category} aria-labelledby={`library-${category}`} className={`${card} px-5 sm:px-7`}>
-          <h2 id={`library-${category}`} className="pt-6 text-lg font-semibold tracking-tight">
+        <section
+          key={category}
+          id={`library-${category}`}
+          aria-labelledby={`library-${category}-heading`}
+          className={`${card} scroll-mt-6 px-5 sm:px-7`}
+        >
+          <h2 id={`library-${category}-heading`} className="pt-6 text-lg font-semibold tracking-tight">
             {libraryCategories[category]}
           </h2>
           <ul className="divide-y divide-line">
