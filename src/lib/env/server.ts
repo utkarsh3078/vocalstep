@@ -13,11 +13,13 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 const serverEnvSchema = z.discriminatedUnion("AI_PROVIDER", [
   z.object({
+    SPEECH_GENERATION_KEY: z.uuid(),
     AI_PROVIDER: z.literal("gemini"),
     GEMINI_API_KEY: z.string().trim().min(1, "GEMINI_API_KEY is required for the gemini provider"),
     GEMINI_MODEL: z.string().trim().min(1).default(DEFAULT_GEMINI_MODEL),
   }),
   z.object({
+    SPEECH_GENERATION_KEY: z.uuid(),
     AI_PROVIDER: z.literal("mock"),
     /** Delay between streamed chunks, to mimic a real model. */
     MOCK_AI_DELAY_MS: z.coerce.number().int().min(0).max(1000).default(15),
@@ -30,6 +32,7 @@ function read() {
   // Empty values count as unset, so `GEMINI_MODEL=` falls back to the default.
   const value = (name: string) => process.env[name]?.trim() || undefined;
   return serverEnvSchema.safeParse({
+    SPEECH_GENERATION_KEY: value("SPEECH_GENERATION_KEY"),
     AI_PROVIDER: value("AI_PROVIDER"),
     GEMINI_API_KEY: value("GEMINI_API_KEY"),
     GEMINI_MODEL: value("GEMINI_MODEL"),

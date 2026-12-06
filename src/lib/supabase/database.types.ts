@@ -73,8 +73,14 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "record_practice":
+            "finish_speech_generation":
+{ Args: { "finished_text"?: string,"input_tokens": number,"output_tokens": number,"reservation_id": string,"server_key": string,"spoken_words"?: number }; Returns: boolean
+                           },
+"record_practice":
 { Args: { "complete"?: boolean,"delta_seconds": number,"progress": number,"session_id": string,"word_index": number }; Returns: boolean
+                           },
+"reserve_speech_generation":
+{ Args: { "minutes": number,"reservation_id": string,"server_key": string,"speech_difficulty": string,"speech_language": string,"speech_topic": string,"writer_model": string }; Returns: string
                            },
 "speech_quota":
 { Args: Record<PropertyKey, never>; Returns: {

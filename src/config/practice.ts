@@ -141,7 +141,7 @@ export const practice = {
   },
 
   /**
-   * The database enforces the same numbers (supabase/migrations/*_speech_limits.sql),
+   * The database enforces the same numbers in reserve_speech_generation(),
    * because users can reach it directly. Change both together.
    */
   limits: {

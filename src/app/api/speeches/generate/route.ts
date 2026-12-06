@@ -13,9 +13,9 @@ import { cleanTopic, screenTopic } from "@/lib/ai/guardrails";
 import { getSpeechWriter } from "@/lib/ai/provider";
 import { getCurrentUser } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/env/public";
-import { getQuotaCounts, getSpeech, retireIfUnpractised } from "@/lib/speech/data";
+import { getAiEnv } from "@/lib/env/server";
+import { getSpeech, retireIfUnpractised } from "@/lib/speech/data";
 import { generateSpeech } from "@/lib/speech/generate";
-import { checkQuota } from "@/lib/speech/quota";
 import { encodeEvent, type GenerationErrorCode, type GenerationEvent } from "@/lib/speech/stream";
 import { createClient } from "@/lib/supabase/server";
 
@@ -72,14 +72,21 @@ function errorResponse(code: GenerationErrorCode, reason?: RefusalReason): Respo
   });
 }
 
-/** Maps the database's limit errors (raised by the speeches_enforce_limits trigger). */
+/** Maps the database's limit errors (raised when reserving an attempt). */
 function limitCode(hint: string | undefined): GenerationErrorCode {
   return hint === "free_used" || hint === "daily_limit" || hint === "busy" ? hint : "failed";
 }
 
+/** A gateway can lose the reply after Postgres commits. Both writes accept a replay. */
+async function accountingWrite<T extends { status: number }>(write: () => PromiseLike<T>): Promise<T> {
+  const result = await write();
+  if (result.status === 0 || [502, 503, 504].includes(result.status)) return await write();
+  return result;
+}
+
 export async function POST(request: NextRequest) {
-  const writer = getSpeechWriter();
-  if (!writer || !isSupabaseConfigured()) return errorResponse("unavailable");
+  const env = getAiEnv();
+  if (!env || !isSupabaseConfigured()) return errorResponse("unavailable");
 
   // The user always comes from the verified session, never from the request body.
   const user = await getCurrentUser();
@@ -125,18 +132,23 @@ export async function POST(request: NextRequest) {
   const screened = screenTopic(topic);
   if (!screened.ok) return errorResponse("refused", screened.reason);
 
-  const counts = await getQuotaCounts(supabase);
-  if (!counts) return errorResponse("failed");
-  const quota = checkQuota(counts);
-  if (!quota.ok) return errorResponse(quota.code);
-
+  const writer = getSpeechWriter(env);
   const { language, difficulty, minutes } = settings;
-  const { data: speech, error: insertError } = await supabase
-    .from("speeches")
-    .insert({ topic, target_minutes: minutes, language, difficulty, model: writer.model })
-    .select("id")
-    .single();
-  if (insertError || !speech) return errorResponse(limitCode(insertError?.hint));
+  const reservationId = crypto.randomUUID();
+  const { data: speechId, error: reserveError } = await accountingWrite(() => supabase.rpc("reserve_speech_generation", {
+    server_key: env.SPEECH_GENERATION_KEY,
+    reservation_id: reservationId,
+    speech_topic: topic,
+    minutes,
+    speech_language: language,
+    speech_difficulty: difficulty,
+    writer_model: writer.model,
+  }));
+  if (reserveError || !speechId) {
+    const code = limitCode(reserveError?.hint);
+    if (code === "failed") console.error("Could not reserve speech generation", reserveError?.code);
+    return errorResponse(code);
+  }
 
   // Remember the choices for next time. Not important enough to fail over.
   await supabase
@@ -144,7 +156,6 @@ export async function POST(request: NextRequest) {
     .update({ last_language: language, last_difficulty: difficulty })
     .eq("id", user.id);
 
-  const speechId = speech.id;
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream<Uint8Array>({
@@ -159,11 +170,16 @@ export async function POST(request: NextRequest) {
           open = false;
         }
       };
-      const markFailed = (usage = { input: 0, output: 0 }) =>
-        supabase
-          .from("speeches")
-          .update({ status: "failed", tokens_in: usage.input, tokens_out: usage.output })
-          .eq("id", speechId);
+      const markFailed = async (usage = { input: 0, output: 0 }) => {
+        const { data, error } = await accountingWrite(() => supabase.rpc("finish_speech_generation", {
+          server_key: env.SPEECH_GENERATION_KEY,
+          reservation_id: speechId,
+          input_tokens: usage.input,
+          output_tokens: usage.output,
+        }));
+        if (error) console.error("Could not record generation failure", speechId, error.code);
+        return data === true;
+      };
 
       try {
         for await (const event of generateSpeech(writer, { topic, language, difficulty, minutes })) {
@@ -178,20 +194,24 @@ export async function POST(request: NextRequest) {
               send(event);
               break;
             case "complete": {
-              const { error } = await supabase
-                .from("speeches")
-                .update({
-                  status: "ready",
-                  content: event.content,
-                  word_count: event.wordCount,
-                  tokens_in: event.usage.input,
-                  tokens_out: event.usage.output,
-                })
-                .eq("id", speechId);
-              if (error) {
-                await markFailed(event.usage);
-                send({ type: "error", code: "failed" });
-              } else if (replaces) {
+              const { data: saved, error } = await accountingWrite(() => supabase.rpc("finish_speech_generation", {
+                server_key: env.SPEECH_GENERATION_KEY,
+                reservation_id: speechId,
+                finished_text: event.content,
+                spoken_words: event.wordCount,
+                input_tokens: event.usage.input,
+                output_tokens: event.usage.output,
+              }));
+              if (error || !saved) {
+                const failed = await markFailed(event.usage);
+                // If completion committed but its reply was lost, keep the charge
+                // and tell the browser where to find the saved speech.
+                if (failed || (await getSpeech(supabase, speechId))?.status !== "ready") {
+                  send({ type: "error", code: "failed" });
+                  break;
+                }
+              }
+              if (replaces) {
                 const replaced = await retireIfUnpractised(supabase, replaces);
                 send({ type: "done", speechId, wordCount: event.wordCount, replaced });
               } else {
