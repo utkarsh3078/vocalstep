@@ -736,8 +736,8 @@ function TeleprompterScreen({
         } as CSSProperties
       }
     >
-      <header className="px-3 pt-3 pb-2 text-sm sm:px-5">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2">
+      <header className="px-prompter pt-3 pb-2 text-sm">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {/* Its own line on phones, so the stats don't squeeze it to nothing. */}
           <h1 className="w-full min-w-0 truncate font-semibold sm:w-auto sm:flex-1">{title}</h1>
           <dl className="flex gap-1.5 tabular-nums">
@@ -773,7 +773,7 @@ function TeleprompterScreen({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.floor(progress * 100)}
-        className={`mx-auto h-1 w-full max-w-5xl overflow-hidden rounded-full sm:w-[calc(100%-2.5rem)] ${dark ? "bg-neutral-800" : "bg-well"}`}
+        className={`mx-prompter h-1 shrink-0 overflow-hidden rounded-full ${dark ? "bg-neutral-800" : "bg-well"}`}
       >
         <div
           className={`h-full rounded-full ${dark ? "bg-mint-400" : "bg-mint-700"}`}
@@ -792,7 +792,7 @@ function TeleprompterScreen({
           <div
             ref={contentRef}
             data-line-height={lineHeightPx}
-            className="relative mx-auto max-w-3xl px-4 pt-[40vh] pb-[70vh] sm:px-6"
+            className="relative px-prompter pt-[40vh] pb-[70vh] wrap-anywhere"
             style={{
               fontSize: settings.fontSize,
               lineHeight: settings.lineHeight,

@@ -55,6 +55,7 @@
   --color-danger-700: var(--vs-danger-700);
   --color-danger-800: var(--vs-danger-800);
 
+  --spacing-prompter: clamp(1rem, 4vw, 6rem);
   --radius-card: 1.75rem;
   --shadow-card: var(--vs-shadow-card);
   --shadow-lift: var(--vs-shadow-lift);

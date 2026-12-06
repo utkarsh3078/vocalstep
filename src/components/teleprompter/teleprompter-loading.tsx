@@ -24,8 +24,8 @@ export function TeleprompterLoading({ title }: { title?: string }) {
 
       <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col">
         {/* Header: title, the three stat pills and Exit, as on the real screen. */}
-        <div className="px-3 pt-3 pb-2 text-sm sm:px-5">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-2">
+        <div className="px-prompter pt-3 pb-2 text-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="w-full min-w-0 sm:w-auto sm:flex-1">
               {title ? (
                 <p className="truncate font-semibold">{title}</p>
@@ -43,13 +43,13 @@ export function TeleprompterLoading({ title }: { title?: string }) {
         </div>
 
         {/* Progress track with a light sweeping along it. */}
-        <div className="relative mx-auto h-1 w-full max-w-5xl overflow-hidden rounded-full bg-well sm:w-[calc(100%-2.5rem)] dark:bg-neutral-800">
+        <div className="relative mx-prompter h-1 shrink-0 overflow-hidden rounded-full bg-well dark:bg-neutral-800">
           <div className="absolute inset-y-0 left-0 w-1/3 rounded-full bg-mint-700 opacity-70 motion-safe:animate-tp-sweep dark:bg-mint-400" />
         </div>
 
         {/* The text column: a voice wave near the reading line, then the outline of a paragraph. */}
         <div className="relative min-h-0 flex-1 overflow-hidden">
-          <div className="mx-auto max-w-3xl px-4 pt-[26vh] sm:px-6">
+          <div className="px-prompter pt-[26vh]">
             <div className="flex flex-col items-center text-center">
               <div className="flex h-10 items-center gap-1.5">
                 {WAVE_BARS.map((height, index) => (
